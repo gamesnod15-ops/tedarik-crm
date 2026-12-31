@@ -8,6 +8,8 @@ import { AutoForm } from "@/components/auto-form";
 import { PrintButton } from "@/components/print-button";
 import { QueryTabs } from "@/components/query-tabs";
 import { MobileTables } from "@/components/mobile-tables";
+import { WhatsappGonder } from "@/components/whatsapp-gonder";
+import { ekstreMesaji } from "@/lib/whatsapp";
 
 type SP = { tip?: string; from?: string; to?: string; ay?: string; cari?: string };
 
@@ -168,7 +170,10 @@ async function AySonuEkstreleri({ sp }: { sp: SP }) {
                 <td className="td text-right tabular-nums">{formatMoney(e.toplamOdeme)}</td>
                 <td className="td text-right font-semibold tabular-nums">{formatMoney(e.sonBakiye)}</td>
                 <td className="td text-right print:hidden">
-                  <Link href={`/api/ekstre/${e.cari.id}?ay=${ay}`} className="text-sm font-medium text-petrol-700 hover:underline" prefetch={false}>PDF</Link>
+                  <span className="inline-flex items-center gap-3">
+                    <Link href={`/api/ekstre/${e.cari.id}?ay=${ay}`} className="text-sm font-medium text-petrol-700 hover:underline" prefetch={false}>PDF</Link>
+                    <WhatsappGonder variant="link" pdfUrl={`/api/ekstre/${e.cari.id}?ay=${ay}`} telefon={e.cari.telefon} mesaj={ekstreMesaji(e)} />
+                  </span>
                 </td>
               </tr>
             ))}

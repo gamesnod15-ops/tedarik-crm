@@ -5,6 +5,8 @@ import { can, requireUser } from "@/lib/session";
 import { donemAdi, donemKey, getEkstre, parseDonem } from "@/lib/ekstre";
 import { formatDate, formatMoney, formatQty, todayInput } from "@/lib/format";
 import { PrintButton } from "@/components/print-button";
+import { WhatsappGonder } from "@/components/whatsapp-gonder";
+import { ekstreMesaji } from "@/lib/whatsapp";
 import { AySecici } from "@/components/ay-secici";
 import { RecordDialog } from "@/components/record-dialog";
 import { saveCariAction } from "../actions";
@@ -80,6 +82,7 @@ export default async function CariDetayPage({
           </div>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <Link href={`/api/ekstre/${cari.id}?ay=${donemKey(donem)}`} prefetch={false} className="btn-secondary">PDF indir</Link>
+            <WhatsappGonder pdfUrl={`/api/ekstre/${cari.id}?ay=${donemKey(donem)}`} telefon={cari.telefon} mesaj={ekstreMesaji(ekstre)} />
             <PrintButton label="Ekstreyi yazdır" />
             {canOrder && musteri && (
               <YeniSiparisDialog cari={{ id: cari.id, unvan: cari.unvan }} urunler={urunler} bugun={todayInput()} action={saveSiparisAction} />
