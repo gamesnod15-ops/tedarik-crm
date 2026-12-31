@@ -8,6 +8,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   if (can(user, "users:read")) tabs.push({ href: "/settings/users", label: "Kullanıcılar" });
   if (can(user, "roles:read")) tabs.push({ href: "/settings/roles", label: "Roller ve İzinler" });
   if (can(user, "audit:read")) tabs.push({ href: "/settings/audit", label: "Denetim Kayıtları" });
+  tabs.push({ href: "/settings/yedek", label: "Yedekleme" });
 
   return (
     <div className="space-y-5">

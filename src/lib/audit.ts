@@ -45,6 +45,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "user.update": "Kullanıcı güncellendi",
   "user.password_reset": "Şifre sıfırlandı",
   "user.unlock": "Hesap kilidi açıldı",
+  "yedek.al": "Elle yedek alındı",
+  "yedek.indir": "Yedek dosyası indirildi",
 };
 
 export function actionLabel(action: string) {

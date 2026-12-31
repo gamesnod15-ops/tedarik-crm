@@ -24,6 +24,7 @@ Canlı adres: https://tusbacrm.tusbanakis.com — cPanel'de **Setup Node.js App*
 - Uygulama klasörü: `~/tusbacrm`, başlangıç dosyası `app/server.js` (Next.js `standalone` çıktısı).
 - Ortam değişkenleri Node.js App ekranında girilir: [.env.example](.env.example) sonundaki canlı bölümü.
 - Günlük görev: cPanel **Cron İşleri**, her gün 08:00'de `curl -fsS -H "Authorization: Bearer <CRON_SECRET>" https://tusbacrm.tusbanakis.com/api/cron/gunluk`.
+- Yedekleme: cPanel **Cron İşleri**, günde üç kez (08:00, 13:00, 19:00 Türkiye saati) `curl -fsS -m 300 -H "Authorization: Bearer <CRON_SECRET>" https://tusbacrm.tusbanakis.com/api/cron/yedek > /dev/null`. Zaman alanı: dakika `0`, saat `8,13,19`, diğerleri `*`. Sunucu saati UTC ise saat alanı `5,10,16` olmalı (cPanel'de `date` ile ya da mevcut 08:00 görevinin çalıştığı saate bakarak anlaşılır). Yedek tek dosyadır, her seferinde üzerine yazılır: `~/tusbacrm/yedek/tusbacrm-yedek.sql.gz` (web'den erişilemez, yayınlamada silinmez; `YEDEK_DIR` ile değiştirilebilir). Panelden **Ayarlar > Yedekleme** ile yöneticiler indirir. Geri yükleme: phpMyAdmin > İçe Aktar.
 - SSL: cPanel **Lets Encrypt™ SSL** (kendiliğinden yenilenir). Site klasöründeki `.well-known/.htaccess` (`PassengerEnabled off`) doğrulama dosyalarının Node.js'e gitmeden sunulmasını sağlar; silmeyin.
 
 ### Yeni sürüm yayınlamak
