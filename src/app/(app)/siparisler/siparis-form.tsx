@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useId, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/modal";
 import { useToast } from "@/components/toast";
 import type { FormState } from "@/lib/crud";
 import { siparisYapistirmaCoz, urunAnahtari } from "@/lib/paste";
 import { DURUMLAR, DURUM_LABELS, type SiparisDurumu } from "./durum";
 import { sonFiyatlarAction } from "./actions";
+import { UrunSecici } from "./urun-secici";
 
 type Urun = { id: string; ad: string; birim: string; birimFiyat: string; kdvOrani: number };
 /** Ürün siparişe metin olarak yazılır (ürün kartına bağlı değil). oto: fiyat/KDV ürün kartından otomatik dolduruldu (elle değiştirilmedi). */
@@ -71,7 +72,6 @@ export function SiparisForm({
 
   // Ürün kartları yalnızca öneri ve varsayılan fiyat/KDV kaynağıdır: ad birebir eşleşirse (büyük/küçük harf önemsiz) kullanılır.
   const katalog = useMemo(() => new Map(urunler.map((u) => [urunAnahtari(u.ad), u])), [urunler]);
-  const oneriListesi = useId();
 
   // Müşterinin her ürün (adı) için en son kullandığı fiyat
   const [sonFiyat, setSonFiyat] = useState<Record<string, { fiyat: string; tarih: string }>>({});
@@ -117,6 +117,12 @@ export function SiparisForm({
     } else {
       update(i, { urunAdi });
     }
+  }
+
+  /** Öneri listesinden ürün seçildi: ad, fiyat (müşteriye son fiyat, yoksa kart fiyatı) ve KDV doldurulur. */
+  function urunSec(i: number, u: Urun) {
+    const son = sonFiyat[urunAnahtari(u.ad)];
+    update(i, { urunAdi: u.ad, birimFiyat: son?.fiyat ?? u.birimFiyat, kdvOrani: String(u.kdvOrani), oto: true });
   }
 
   // ── Excel'den yapıştır ──
@@ -193,11 +199,6 @@ export function SiparisForm({
           </div>
         </div>
 
-        {/* Kayıtlı ürün kartları yazarken öneri olarak çıkar; listede olmayan bir ad da yazılabilir. */}
-        <datalist id={oneriListesi}>
-          {urunler.map((u) => <option key={u.id} value={u.ad} />)}
-        </datalist>
-
         <div className="card overflow-x-auto">
           <table className="kalem-tablo w-full">
             <thead className="border-b border-slate-300 bg-slate-50">
@@ -217,18 +218,7 @@ export function SiparisForm({
                 return (
                   <tr key={i}>
                     <td className="td">
-                      <input
-                        type="text"
-                        list={oneriListesi}
-                        value={r.urunAdi}
-                        onChange={(e) => urunYaz(i, e.target.value)}
-                        required
-                        maxLength={200}
-                        autoComplete="off"
-                        aria-label="Ürün"
-                        placeholder="Ürün adını yazın"
-                        className="input"
-                      />
+                      <UrunSecici value={r.urunAdi} urunler={urunler} onChange={(v) => urunYaz(i, v)} onSec={(u) => urunSec(i, u)} />
                       {son && (
                         <p className="mt-1 text-[11px] text-slate-400">
                           Bu müşteriye son fiyat: {money.format(num(son.fiyat))} TL · {son.tarih}
