@@ -74,7 +74,15 @@ export function SiparisForm({
   const katalog = useMemo(() => new Map(urunler.map((u) => [urunAnahtari(u.ad), u])), [urunler]);
 
   // Müşterinin her ürün (adı) için en son kullandığı fiyat
-  const [sonFiyat, setSonFiyat] = useState<Record<string, { fiyat: string; tarih: string }>>({});
+  const [sonFiyat, setSonFiyat] = useState<Record<string, { ad: string; fiyat: string; kdv: number; tarih: string; sayi: number }>>({});
+  // Öneri listesi yalnızca bu carinin geçmiş siparişlerindeki ürünlerdir: bir carinin ürünleri başka caride çıkmaz.
+  const cariUrunleri = useMemo<Urun[]>(
+    () =>
+      Object.entries(sonFiyat)
+        .sort(([, a], [, b]) => b.sayi - a.sayi || a.ad.localeCompare(b.ad, "tr"))
+        .map(([anahtar, s]) => ({ id: anahtar, ad: s.ad, birim: "", birimFiyat: s.fiyat, kdvOrani: s.kdv })),
+    [sonFiyat],
+  );
   useEffect(() => {
     let iptal = false;
     if (!cariId) {
@@ -110,7 +118,7 @@ export function SiparisForm({
     // (fiyat: müşteriye en son kullanılan, yoksa kartın fiyatı). Elle girilmiş fiyat/KDV'nin üzerine yazılmaz.
     const bos = r.oto || (!r.birimFiyat && !r.kdvOrani);
     if (bos && (u || son)) {
-      update(i, { urunAdi, birimFiyat: son?.fiyat ?? u?.birimFiyat ?? r.birimFiyat, kdvOrani: u ? String(u.kdvOrani) : r.kdvOrani, oto: true });
+      update(i, { urunAdi, birimFiyat: son?.fiyat ?? u?.birimFiyat ?? r.birimFiyat, kdvOrani: son ? String(son.kdv) : u ? String(u.kdvOrani) : r.kdvOrani, oto: true });
     } else if (r.oto) {
       // Ad artık eşleşmiyor: otomatik doldurulan değerler başka ürüne ait kalmasın.
       update(i, { urunAdi, birimFiyat: "", kdvOrani: "", oto: false });
@@ -119,10 +127,9 @@ export function SiparisForm({
     }
   }
 
-  /** Öneri listesinden ürün seçildi: ad, fiyat (müşteriye son fiyat, yoksa kart fiyatı) ve KDV doldurulur. */
+  /** Öneri listesinden (bu carinin ürünleri) seçildi: ad, son fiyat ve son KDV doldurulur. */
   function urunSec(i: number, u: Urun) {
-    const son = sonFiyat[urunAnahtari(u.ad)];
-    update(i, { urunAdi: u.ad, birimFiyat: son?.fiyat ?? u.birimFiyat, kdvOrani: String(u.kdvOrani), oto: true });
+    update(i, { urunAdi: u.ad, birimFiyat: u.birimFiyat, kdvOrani: String(u.kdvOrani), oto: true });
   }
 
   // ── Excel'den yapıştır ──
@@ -218,7 +225,7 @@ export function SiparisForm({
                 return (
                   <tr key={i}>
                     <td className="td">
-                      <UrunSecici value={r.urunAdi} urunler={urunler} onChange={(v) => urunYaz(i, v)} onSec={(u) => urunSec(i, u)} />
+                      <UrunSecici value={r.urunAdi} urunler={cariUrunleri} onChange={(v) => urunYaz(i, v)} onSec={(u) => urunSec(i, u)} />
                       {son && (
                         <p className="mt-1 text-[11px] text-slate-400">
                           Bu müşteriye son fiyat: {money.format(num(son.fiyat))} TL · {son.tarih}

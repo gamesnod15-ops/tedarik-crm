@@ -261,19 +261,22 @@ export async function setSiparisDurumAction(_prev: FormState, formData: FormData
 // ── Akıllı varsayılanlar ──
 
 /** Bir müşteri için her ürünün en son kullanılan birim fiyatı (iptal edilen siparişler sayılmaz). Anahtar: urunAnahtari(ürün adı). */
-export async function sonFiyatlarAction(cariId: string): Promise<Record<string, { fiyat: string; tarih: string }>> {
+export async function sonFiyatlarAction(cariId: string): Promise<Record<string, { ad: string; fiyat: string; kdv: number; tarih: string; sayi: number }>> {
   await requireUser("siparisler:read");
   if (!cariId) return {};
   const kalemler = await db.siparisKalem.findMany({
     where: { siparis: { cariId, durum: { not: "IPTAL" } } },
     orderBy: [{ siparis: { tarih: "desc" } }, { siparis: { createdAt: "desc" } }],
-    select: { urunAdi: true, birimFiyat: true, siparis: { select: { tarih: true } } },
-    take: 1000,
+    select: { urunAdi: true, birimFiyat: true, kdvOrani: true, siparis: { select: { tarih: true } } },
+    take: 3000,
   });
-  const sonuc: Record<string, { fiyat: string; tarih: string }> = {};
+  // Bu carinin ürünleri: siparişlerine yazılmış her ürün adı, son fiyatı/KDV'si ve kaç kez kullanıldığı.
+  const sonuc: Record<string, { ad: string; fiyat: string; kdv: number; tarih: string; sayi: number }> = {};
   for (const k of kalemler) {
     const anahtar = urunAnahtari(k.urunAdi);
-    if (!(anahtar in sonuc)) sonuc[anahtar] = { fiyat: k.birimFiyat.toString(), tarih: formatDate(k.siparis.tarih) };
+    if (!anahtar) continue;
+    if (anahtar in sonuc) sonuc[anahtar].sayi++;
+    else sonuc[anahtar] = { ad: k.urunAdi.replace(/\s+/g, " ").trim(), fiyat: k.birimFiyat.toString(), kdv: k.kdvOrani, tarih: formatDate(k.siparis.tarih), sayi: 1 };
   }
   return sonuc;
 }
