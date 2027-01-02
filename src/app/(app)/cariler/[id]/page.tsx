@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { can, requireUser } from "@/lib/session";
-import { donemAdi, donemKey, getEkstre, parseDonem } from "@/lib/ekstre";
+import { devredenEtiketi, donemAdi, sonBakiyeEtiketi, donemGunleri, donemKey, getEkstre, parseDonem } from "@/lib/ekstre";
 import { formatDate, formatMoney, formatQty, todayInput } from "@/lib/format";
-import { PrintButton } from "@/components/print-button";
+import { Suspense } from "react";
+import { EkstreCikti, OtomatikYazdir } from "@/components/ekstre-cikti";
 import { WhatsappGonder } from "@/components/whatsapp-gonder";
 import { ekstreMesaji } from "@/lib/whatsapp";
 import { AySecici } from "@/components/ay-secici";
@@ -81,9 +82,8 @@ export default async function CariDetayPage({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <Link href={`/api/ekstre/${cari.id}?ay=${donemKey(donem)}`} prefetch={false} className="btn-secondary">PDF indir</Link>
+            <EkstreCikti pdfBase={`/api/ekstre/${cari.id}`} varsayilan={donemGunleri(donem)} bugun={todayInput()} />
             <WhatsappGonder pdfUrl={`/api/ekstre/${cari.id}?ay=${donemKey(donem)}`} telefon={cari.telefon} mesaj={ekstreMesaji(ekstre)} />
-            <PrintButton label="Ekstreyi yazdır" />
             {canOrder && musteri && (
               <YeniSiparisDialog cari={{ id: cari.id, unvan: cari.unvan }} urunler={urunler} bugun={todayInput()} action={saveSiparisAction} />
             )}
@@ -131,10 +131,13 @@ export default async function CariDetayPage({
         </div>
       </header>
 
+      <Suspense fallback={null}>
+        <OtomatikYazdir />
+      </Suspense>
       <AySecici base={base} donem={donem} />
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label={aylik ? "Devreden (önceki aydan)" : "Açılış bakiyesi"} value={formatMoney(ekstre.devreden)} />
+        <Stat label={devredenEtiketi(donem)} value={formatMoney(ekstre.devreden)} />
         <Stat label={musteri ? "Dönem toplamı (sipariş)" : "Dönem toplamı (alım)"} value={formatMoney(ekstre.toplamBorclanma)} hint="KDV dahil" />
         <Stat label={musteri ? "Dönem tahsilatı" : "Dönem ödemesi"} value={formatMoney(ekstre.toplamOdeme)} />
         <Stat label={bakiyeLabel} value={formatMoney(bakiye.abs())} hint={aylik ? "Sonraki aya devreden" : undefined} tone={bakiye.isZero() ? "text-slate-900" : "text-petrol-700"} />
@@ -175,7 +178,7 @@ export default async function CariDetayPage({
           <tbody className="divide-y divide-slate-200">
             <tr className="bg-amber-50/70">
               <td className="td" />
-              <td className="td font-semibold" colSpan={7}>{aylik ? "Devreden (önceki aydan)" : "Açılış bakiyesi"}</td>
+              <td className="td font-semibold" colSpan={7}>{devredenEtiketi(donem)}</td>
               <td className={`${num} font-semibold`}>{formatMoney(ekstre.devreden)}</td>
             </tr>
             {ekstre.satirlar.length === 0 && (
@@ -213,7 +216,7 @@ export default async function CariDetayPage({
             </tr>
             <tr className="bg-amber-50/70">
               <td className="td font-semibold" colSpan={8}>
-                {aylik ? "Dönem sonu bakiye (sonraki aya devreden)" : "Güncel bakiye"} · {bakiyeLabel}
+                {sonBakiyeEtiketi(donem)} · {bakiyeLabel}
               </td>
               <td className={`${num} text-base font-bold`}>{formatMoney(ekstre.sonBakiye)}</td>
             </tr>

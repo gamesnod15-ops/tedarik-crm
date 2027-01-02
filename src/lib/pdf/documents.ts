@@ -1,5 +1,5 @@
 import type { getEkstre } from "../ekstre";
-import { donemAdi } from "../ekstre";
+import { devredenEtiketi, donemAdi, sonBakiyeEtiketi } from "../ekstre";
 import { formatDate, formatDateTime, formatMoney, formatQty } from "../format";
 import type { getRapor } from "../rapor";
 import { createPdf, type PdfRow } from "./builder";
@@ -12,12 +12,11 @@ const footer = () => `Tuşba Nakış · Oluşturma: ${formatDateTime(new Date())
 /** Tek bir carinin hesap ekstresini PDF'e bir bölüm (en az bir sayfa) olarak ekler. */
 export function addEkstreSection(pdf: Pdf, e: Ekstre) {
   const musteri = e.cari.tipi === "MUSTERI";
-  const aylik = e.donem.tip === "AY";
   const bakiye = e.sonBakiye;
   const bakiyeEtiket = musteri ? (bakiye.isNegative() ? "Müşteri alacaklı" : "Kalan (alacağımız)") : bakiye.isNegative() ? "Tedarikçi bize borçlu" : "Kalan (borcumuz)";
 
   const rows: PdfRow[] = [
-    { cells: ["", aylik ? "Devreden (önceki aydan)" : "Açılış bakiyesi", "", "", "", "", "", "", formatMoney(e.devreden)], style: "highlight" },
+    { cells: ["", devredenEtiketi(e.donem), "", "", "", "", "", "", formatMoney(e.devreden)], style: "highlight" },
     ...e.satirlar.map(
       (r): PdfRow => ({
         cells: [
@@ -35,7 +34,7 @@ export function addEkstreSection(pdf: Pdf, e: Ekstre) {
       }),
     ),
     { cells: ["", "Dönem toplamı", "", "", musteri ? formatMoney(e.toplamTutar) : "", musteri ? formatMoney(e.toplamKdv) : "", formatMoney(e.toplamBorclanma), formatMoney(e.toplamOdeme), ""], style: "total" },
-    { cells: ["", `${aylik ? "Dönem sonu bakiye (sonraki aya devreden)" : "Güncel bakiye"} · ${bakiyeEtiket}`, "", "", "", "", "", "", formatMoney(bakiye)], style: "total" },
+    { cells: ["", `${sonBakiyeEtiketi(e.donem)} · ${bakiyeEtiket}`, "", "", "", "", "", "", formatMoney(bakiye)], style: "total" },
   ];
 
   pdf.addSection({
@@ -45,7 +44,7 @@ export function addEkstreSection(pdf: Pdf, e: Ekstre) {
       e.cari.telefon ?? "",
     ].filter(Boolean),
     summary: [
-      { label: aylik ? "Devreden (önceki aydan)" : "Açılış bakiyesi", value: formatMoney(e.devreden) },
+      { label: devredenEtiketi(e.donem), value: formatMoney(e.devreden) },
       { label: musteri ? "Dönem toplamı (sipariş, KDV dahil)" : "Dönem toplamı (alım)", value: formatMoney(e.toplamBorclanma) },
       { label: musteri ? "Dönem tahsilatı" : "Dönem ödemesi", value: formatMoney(e.toplamOdeme) },
       { label: bakiyeEtiket, value: formatMoney(bakiye.abs()) },

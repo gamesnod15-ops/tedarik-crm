@@ -23,10 +23,21 @@ export type EkstreSatiri = {
   href?: string;
 };
 
-export type Donem = { tip: "TUM" } | { tip: "AY"; yil: number; ay: number };
+/** ARALIK: iki tarih dahil serbest aralık (bas/bit "YYYY-MM-DD"). Adreste ?ay=YYYY-MM-DD_YYYY-MM-DD olarak taşınır. */
+export type Donem = { tip: "TUM" } | { tip: "AY"; yil: number; ay: number } | { tip: "ARALIK"; bas: string; bit: string };
+
+const gecerliGun = (v: string) => {
+  const d = new Date(`${v}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
 
 export function parseDonem(raw: string | undefined, varsayilan: "TUM" | "AY"): Donem {
   if (raw === "tum") return { tip: "TUM" };
+  const r = /^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/.exec(raw ?? "");
+  if (r && gecerliGun(r[1]) && gecerliGun(r[2])) {
+    const [bas, bit] = r[1] <= r[2] ? [r[1], r[2]] : [r[2], r[1]];
+    return { tip: "ARALIK", bas, bit };
+  }
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(raw ?? "");
   if (m) return { tip: "AY", yil: Number(m[1]), ay: Number(m[2]) };
   if (varsayilan === "TUM") return { tip: "TUM" };
@@ -35,7 +46,8 @@ export function parseDonem(raw: string | undefined, varsayilan: "TUM" | "AY"): D
   return { tip: "AY", yil, ay };
 }
 
-export const donemKey = (d: Donem) => (d.tip === "TUM" ? "tum" : `${d.yil}-${String(d.ay).padStart(2, "0")}`);
+export const donemKey = (d: Donem) =>
+  d.tip === "TUM" ? "tum" : d.tip === "ARALIK" ? `${d.bas}_${d.bit}` : `${d.yil}-${String(d.ay).padStart(2, "0")}`;
 
 export function ayKaydir(d: Extract<Donem, { tip: "AY" }>, delta: number): Extract<Donem, { tip: "AY" }> {
   const dt = new Date(Date.UTC(d.yil, d.ay - 1 + delta, 1));
@@ -43,7 +55,24 @@ export function ayKaydir(d: Extract<Donem, { tip: "AY" }>, delta: number): Extra
 }
 
 const AY_ADLARI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-export const donemAdi = (d: Donem) => (d.tip === "TUM" ? "Tüm hareketler" : `${AY_ADLARI[d.ay - 1]} ${d.yil}`);
+const gunAdi = (v: string) => v.split("-").reverse().join(".");
+export const donemAdi = (d: Donem) =>
+  d.tip === "TUM" ? "Tüm hareketler" : d.tip === "ARALIK" ? `${gunAdi(d.bas)} – ${gunAdi(d.bit)}` : `${AY_ADLARI[d.ay - 1]} ${d.yil}`;
+
+/** Ekstre satır etiketleri: dönem başındaki ve sonundaki bakiye. */
+export const devredenEtiketi = (d: Donem) =>
+  d.tip === "AY" ? "Devreden (önceki aydan)" : d.tip === "ARALIK" ? "Devreden (dönem öncesinden)" : "Açılış bakiyesi";
+export const sonBakiyeEtiketi = (d: Donem) =>
+  d.tip === "AY" ? "Dönem sonu bakiye (sonraki aya devreden)" : d.tip === "ARALIK" ? "Dönem sonu bakiye" : "Güncel bakiye";
+
+/** Dönemin ilk ve son günü (YYYY-MM-DD); tüm hareketlerde null. Tarih aralığı seçicinin varsayılanları için. */
+export function donemGunleri(d: Donem): { bas: string; bit: string } | null {
+  if (d.tip === "TUM") return null;
+  if (d.tip === "ARALIK") return { bas: d.bas, bit: d.bit };
+  const bas = new Date(Date.UTC(d.yil, d.ay - 1, 1)).toISOString().slice(0, 10);
+  const bit = new Date(Date.UTC(d.yil, d.ay, 0)).toISOString().slice(0, 10);
+  return { bas, bit };
+}
 
 /** Aylık dönemin tarih aralığı (Prisma filtresi olarak): başlangıç dahil, sonraki ayın ilk günü hariç. Tüm hareketlerde null. */
 /** Ayı aşan kayıtlar (izin) için: [başlangıç, bitiş] aralığı döneme değiyorsa true koşulu. */
@@ -52,8 +81,15 @@ export const donemKesisim = (d: Donem) => {
   return a ? { izinBaslangic: { lt: a.lt }, izinBitis: { gte: a.gte } } : null;
 };
 
-export const donemAraligi = (d: Donem) =>
-  d.tip === "AY" ? { gte: new Date(Date.UTC(d.yil, d.ay - 1, 1)), lt: new Date(Date.UTC(d.yil, d.ay, 1)) } : null;
+export const donemAraligi = (d: Donem) => {
+  if (d.tip === "AY") return { gte: new Date(Date.UTC(d.yil, d.ay - 1, 1)), lt: new Date(Date.UTC(d.yil, d.ay, 1)) };
+  if (d.tip === "ARALIK") {
+    const bit = new Date(`${d.bit}T00:00:00.000Z`);
+    bit.setUTCDate(bit.getUTCDate() + 1);
+    return { gte: new Date(`${d.bas}T00:00:00.000Z`), lt: bit };
+  }
+  return null;
+};
 
 /**
  * Cari hesap ekstresi. Devreden = açılış bakiyesi + dönemden önceki tüm hareketlerin etkisi (kayıt tutulmaz, hesaplanır).
@@ -122,8 +158,9 @@ export async function getEkstre(cariId: string, donem: Donem) {
   }
   ham.sort((a, b) => a.tarih.getTime() - b.tarih.getTime() || a.sira - b.sira);
 
-  const baslangic = donem.tip === "AY" ? new Date(Date.UTC(donem.yil, donem.ay - 1, 1)) : null;
-  const bitis = donem.tip === "AY" ? new Date(Date.UTC(donem.yil, donem.ay, 1)) : null;
+  const aralik = donemAraligi(donem);
+  const baslangic = aralik?.gte ?? null;
+  const bitis = aralik?.lt ?? null;
 
   let devreden = cari.acilisBakiyesi;
   if (baslangic) for (const h of ham) if (h.tarih < baslangic) devreden = devreden.add(h.etki);

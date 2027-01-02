@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { requireUser } from "@/lib/session";
 import { getRapor, RAPOR_LIMIT } from "@/lib/rapor";
-import { donemAdi, donemKey, getEkstreler, parseDonem } from "@/lib/ekstre";
+import { donemAdi, donemGunleri, donemKey, getEkstreler, parseDonem } from "@/lib/ekstre";
 import { formatDate, formatMoney, monthStartInput, parseDateInput, todayInput } from "@/lib/format";
 import { AutoForm } from "@/components/auto-form";
 import { PrintButton } from "@/components/print-button";
+import { Suspense } from "react";
+import { EkstreCikti, OtomatikYazdir } from "@/components/ekstre-cikti";
 import { QueryTabs } from "@/components/query-tabs";
 import { MobileTables } from "@/components/mobile-tables";
 import { WhatsappGonder } from "@/components/whatsapp-gonder";
@@ -116,12 +118,15 @@ async function AySonuEkstreleri({ sp }: { sp: SP }) {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <OtomatikYazdir />
+      </Suspense>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <AutoForm className="toolbar print:hidden">
           <input type="hidden" name="tip" value="EKSTRE" />
           <div>
             <label className="label" htmlFor="ay">Ay</label>
-            <input id="ay" name="ay" type="month" defaultValue={ay} className="input" />
+            <input id="ay" name="ay" type="month" defaultValue={donem.tip === "AY" ? ay : ""} className="input" />
           </div>
           <div>
             <label className="label" htmlFor="cari">Cari tipi</label>
@@ -133,12 +138,16 @@ async function AySonuEkstreleri({ sp }: { sp: SP }) {
           <button className="sr-only">Göster</button>
         </AutoForm>
         <div className="flex items-center gap-2">
-          {ekstreler.length > 0 && (
-            <Link href={`/api/ekstre/toplu?ay=${ay}&tip=${tipi}`} className="btn-primary gap-2 print:hidden" prefetch={false}>
-              <PdfIcon /> Tümünü tek PDF indir ({ekstreler.length})
-            </Link>
-          )}
-          <PrintButton label="Yazdır" />
+          <EkstreCikti
+            pdfBase="/api/ekstre/toplu"
+            pdfParams={{ tip: tipi }}
+            pageParams={{ tip: "EKSTRE", cari: tipi }}
+            varsayilan={donemGunleri(donem)}
+            bugun={todayInput()}
+            pdfLabel={ekstreler.length > 0 ? `Tümünü tek PDF indir (${ekstreler.length})` : "Tümünü tek PDF indir"}
+            pdfClassName="btn-primary"
+            yazdirLabel="Yazdır"
+          />
         </div>
       </div>
 
